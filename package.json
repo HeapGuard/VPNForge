@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
     "catalog:import": "node --env-file-if-exists=.env.import scripts/import-catalog.mts",
-    "test:e2e": "node e2e/catalog-server.mjs"
+    "test:e2e": "node e2e/catalog-server.mjs",
+    "ops:check-staging": "node ops/check-staging.mts"
   },
   "dependencies": {
     "next": "16.5.0",
