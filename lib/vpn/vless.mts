@@ -35,6 +35,8 @@ export function parseVless(text: string, issues: ProfileIssue[]): VlessProfile {
   if (get("allowInsecure") !== null && !["0", "false"].includes(get("allowInsecure")!)) {
     addIssue(issues, "unsafe-option");
   }
+  const flow = get("flow");
+  if (flow && flow !== "xtls-rprx-vision") addIssue(issues, "unknown-option");
   if (security === "reality" && (!get("pbk") || !get("sni"))) {
     throw new InvalidProfile();
   }
@@ -49,7 +51,7 @@ export function parseVless(text: string, issues: ProfileIssue[]): VlessProfile {
     label: decode(url.hash.slice(1)),
     transport,
     security,
-    flow: get("flow"),
+    flow,
     options,
   };
 }

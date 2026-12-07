@@ -36,11 +36,7 @@ export function ProfileImportResult({ result }: { result: ImportResult }) {
   return (
     <>
       <p>{summary}</p>
-      <p className="mt-1">
-        {result.canExport
-          ? "Совместимость с роутером ещё предстоит проверить."
-          : "Экспорт заблокирован до проверки параметров."}
-      </p>
+      {!result.canExport && <p className="mt-1">Экспорт заблокирован до проверки параметров.</p>}
       {!result.canExport && (
         <ul className="mt-2 list-disc pl-5">
           {result.issues.slice(0, 8).map(({ code, line }, index) => (

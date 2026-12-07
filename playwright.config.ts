@@ -9,10 +9,4 @@ export default defineConfig({
     baseURL,
     channel: process.env.PLAYWRIGHT_CHANNEL,
   },
-  webServer: runningServer ? undefined : {
-    command: "node node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --port 3191",
-    url: baseURL,
-    env: { NEXT_TELEMETRY_DISABLED: "1", DATABASE_URL: "" },
-    timeout: 60_000,
-  },
 });

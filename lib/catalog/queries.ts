@@ -23,7 +23,17 @@ export const routerDetails = `
         'region', v.region,
         'firmwares', COALESCE((
           SELECT jsonb_agg(jsonb_build_object(
-            'id', r.id::text, 'family', f.name, 'version', r.version
+            'id', r.id::text, 'family', f.name, 'version', r.version,
+            'claims', COALESCE((
+              SELECT jsonb_agg(jsonb_build_object(
+                'protocol', c.protocol, 'feature', c.feature, 'setupMethod', c.setup_method,
+                'status', c.status, 'evidence', c.evidence, 'checkedOn', c.checked_on,
+                'sourceTitle', s.title, 'sourceUrl', s.url
+              ) ORDER BY c.checked_on DESC, c.id)
+              FROM vpn_capability_claims c
+              JOIN catalog_sources s ON s.id = c.source_id
+              WHERE c.variant_id = v.id AND c.release_id = r.id
+            ), '[]'::jsonb)
           ) ORDER BY f.name, r.version, r.id)
           FROM router_firmware rf
           JOIN firmware_releases r ON r.id = rf.release_id

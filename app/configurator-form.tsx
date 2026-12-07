@@ -3,6 +3,8 @@
 import { useRef, useState, type FormEvent } from "react";
 import { maxProfileBytes, parseProfile } from "../lib/vpn/parse-profile.mts";
 import { ProfileImportResult, type ImportResult } from "./profile-import-result";
+import { checkCompatibility, routingModes, type RoutingMode } from "../lib/vpn/compatibility.mts";
+import { CompatibilityCard } from "./compatibility-card";
 import type { RouterDetails } from "../lib/catalog/types";
 
 const fieldClass =
@@ -26,20 +28,30 @@ export function ConfiguratorForm({ router }: { router: RouterDetails | null }) {
   const textInput = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const attempt = useRef(0);
+  const [routing, setRouting] = useState<RoutingMode>("profile");
+  const [profileText, setProfileText] = useState("");
+  const compatibility = result?.ok
+    ? checkCompatibility(variant, firmwareId, result.profile, routing, result.canExport)
+    : null;
 
   function clearResult() {
     attempt.current += 1;
     setReading(false);
     setResult(null);
+    setProfileText("");
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const currentAttempt = ++attempt.current;
     setResult(null);
+    setProfileText("");
     const file = source === "file" ? fileInput.current?.files?.[0] : undefined;
     if (!file) {
-      setResult(parseProfile(source === "text" ? textInput.current?.value ?? "" : ""));
+      const text = source === "text" ? textInput.current?.value ?? "" : "";
+      const parsed = parseProfile(text);
+      if (parsed.ok && parsed.canExport) setProfileText(text);
+      setResult(parsed);
       return;
     }
     if (file.size > maxProfileBytes) {
@@ -49,15 +61,17 @@ export function ConfiguratorForm({ router }: { router: RouterDetails | null }) {
 
     setReading(true);
     let parsed: ImportResult;
+    let contents = "";
     try {
       const buffer = await file.arrayBuffer();
-      const contents = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+      contents = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
       parsed = parseProfile(contents);
     } catch {
       parsed = { ok: false, code: "unreadable-file" };
     }
     if (currentAttempt === attempt.current) {
       setReading(false);
+      if (parsed.ok && parsed.canExport) setProfileText(contents);
       setResult(parsed);
     }
   }
@@ -65,7 +79,9 @@ export function ConfiguratorForm({ router }: { router: RouterDetails | null }) {
   return (
     <form
       onSubmit={handleSubmit}
-      onInput={clearResult}
+      onInput={(event) => {
+        if (!(event.target instanceof HTMLSelectElement && event.target.id === "routing")) clearResult();
+      }}
       className="space-y-6 rounded-2xl border border-slate-700 bg-[#172326] p-5 sm:p-7"
     >
       <fieldset>
@@ -152,6 +168,18 @@ export function ConfiguratorForm({ router }: { router: RouterDetails | null }) {
             accept=".conf,.ovpn,.txt" required />
         </label>
       )}
+      <label htmlFor="routing" className="block text-sm font-medium">
+        Режим маршрутизации
+        <select id="routing" className={fieldClass} value={routing}
+          onChange={(event) => {
+            const next = routingModes.find((mode) => mode === event.target.value);
+            if (next) setRouting(next);
+          }}>
+          <option value="profile">Из профиля</option>
+          <option value="full-tunnel">Весь трафик через VPN</option>
+          <option value="split-tunnel">Раздельная маршрутизация</option>
+        </select>
+      </label>
       <p className="text-sm text-slate-300">Профиль обрабатывается в этой вкладке.</p>
       <div className="flex flex-wrap gap-3">
         <button type="submit" disabled={reading}
@@ -174,6 +202,10 @@ export function ConfiguratorForm({ router }: { router: RouterDetails | null }) {
         {result && (
           <div className="rounded-lg border border-slate-600 px-4 py-3 text-sm text-slate-200">
             <ProfileImportResult result={result} />
+            {result.ok && compatibility && (
+              <CompatibilityCard key={routing} report={compatibility} profile={result.profile}
+                routing={routing} text={profileText} />
+            )}
           </div>
         )}
       </div>
