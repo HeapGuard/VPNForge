@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { importBatchSchema } from "../lib/catalog/import-schema.mts";
+import { routerDetails, searchRouters } from "../lib/catalog/queries.ts";
 import { importCatalog } from "../lib/catalog/catalog-import.mts";
 
 function input() {
@@ -94,3 +95,40 @@ async function counts(db) {
   `);
   return row;
 }
+
+test("dedicated database roles support the real importer and restrict the web reader", async () => {
+  const db = new PGlite();
+  try {
+    for (const file of ["db/001-catalog.sql", "db/002-catalog-import.sql", "db/003-compatibility.sql", "ops/catalog-roles.sql"]) {
+      await db.exec(await readFile(new URL(`../${file}`, import.meta.url), "utf8"));
+    }
+    const raw = input();
+    raw.records[0].claims[0].notes = "operator-only note";
+    const batch = importBatchSchema.parse(raw);
+    await db.exec("SET ROLE vpnforge_catalog_importer");
+    const preview = await importCatalog(db, batch);
+    await importCatalog(db, batch, preview.review);
+    const second = input();
+    second.records[0].aliases = ["Second alias"];
+    second.records[0].claims[0].notes = "operator-only note";
+    const update = importBatchSchema.parse(second);
+    await importCatalog(db, update, (await importCatalog(db, update)).review);
+    assert.deepEqual(await counts(db), { models: 1, claims: 1, records: 2 });
+    await assert.rejects(db.query("UPDATE vpn_capability_claims SET status = 'unsupported'"), { code: "42501" });
+    await assert.rejects(db.query("DELETE FROM catalog_import_records"), { code: "42501" });
+
+    await db.exec("RESET ROLE; SET ROLE vpnforge_catalog_reader");
+    const { rows } = await db.query(searchRouters, ["Second alias", 10, 0]);
+    assert.deepEqual(rows.map(({ model }) => model), ["Model"]);
+    const lookup = await db.query(routerDetails, [rows[0].id]);
+    const [claim] = lookup.rows[0].variants[0].firmwares[0].claims;
+    assert.equal(claim.status, "supported");
+    assert.equal("notes" in claim, false);
+    await assert.rejects(db.query("SELECT notes FROM vpn_capability_claims"), { code: "42501" });
+    await assert.rejects(db.query("SELECT record FROM catalog_import_records"), { code: "42501" });
+    await assert.rejects(db.query("INSERT INTO manufacturers (name, slug) VALUES ('Other', 'other')"), { code: "42501" });
+    await assert.rejects(importCatalog(db, batch, preview.review), { code: "42501" });
+  } finally {
+    await db.close();
+  }
+});

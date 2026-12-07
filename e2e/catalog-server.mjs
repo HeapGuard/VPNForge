@@ -28,6 +28,8 @@ try {
       AS claims(feature, method);
   `);
   await importFixtureCatalog(db);
+  await db.exec(await readFile(new URL("../ops/catalog-roles.sql", import.meta.url), "utf8"));
+  await db.exec("SET ROLE vpnforge_catalog_reader");
   await socket.start();
   const port = process.env.PLAYWRIGHT_PORT ?? "3191";
   const origin = `http://127.0.0.1:${port}`;

@@ -116,32 +116,51 @@ async function prepare(db: QueryClient, batch: ImportBatch) {
 async function writeRecord(db: QueryClient, sourceId: string, fingerprint: string, record: RecordInput) {
   const { manufacturer, model, aliases, revision, region, firmware, claims } = record;
   const { rows: [{ id: variantId }] } = await db.query<{ id: string }>(`
-    WITH vendor AS (
+    WITH new_vendor AS (
       INSERT INTO manufacturers (slug, name) VALUES ($1, $2)
-      ON CONFLICT (slug) DO UPDATE SET slug = EXCLUDED.slug RETURNING id
-    ), model AS (
+      ON CONFLICT (slug) DO NOTHING RETURNING id
+    ), vendor AS (
+      SELECT id FROM new_vendor UNION ALL
+      SELECT id FROM manufacturers WHERE slug = $1 AND NOT EXISTS (SELECT 1 FROM new_vendor)
+    ), new_model AS (
       INSERT INTO router_models (manufacturer_id, slug, name)
       SELECT id, $3, $4 FROM vendor
-      ON CONFLICT (manufacturer_id, slug) DO UPDATE SET slug = EXCLUDED.slug RETURNING id
+      ON CONFLICT (manufacturer_id, slug) DO NOTHING RETURNING id
+    ), model AS (
+      SELECT id FROM new_model UNION ALL
+      SELECT m.id FROM router_models m JOIN vendor v ON m.manufacturer_id = v.id
+      WHERE m.slug = $3 AND NOT EXISTS (SELECT 1 FROM new_model)
     ), aliases AS (
       INSERT INTO router_aliases (model_id, alias)
       SELECT model.id, unnest($7::text[]) FROM model ON CONFLICT DO NOTHING
+    ), new_variant AS (
+      INSERT INTO router_variants (model_id, revision, region)
+      SELECT id, $5, $6 FROM model
+      ON CONFLICT (model_id, revision, region) DO NOTHING RETURNING id
     )
-    INSERT INTO router_variants (model_id, revision, region)
-    SELECT id, $5, $6 FROM model
-    ON CONFLICT (model_id, revision, region) DO UPDATE SET revision = EXCLUDED.revision RETURNING id::text
+    SELECT id::text FROM new_variant UNION ALL
+    SELECT v.id::text FROM router_variants v JOIN model m ON v.model_id = m.id
+    WHERE v.revision IS NOT DISTINCT FROM $5 AND v.region IS NOT DISTINCT FROM $6
+      AND NOT EXISTS (SELECT 1 FROM new_variant)
   `, [manufacturer.slug, manufacturer.name, model.slug, model.name, revision, region, aliases]);
 
   let releaseId: string | null = null;
   if (firmware) {
     const { rows: [{ id }] } = await db.query<{ id: string }>(`
-      WITH family AS (
+      WITH new_family AS (
         INSERT INTO firmware_families (name) VALUES ($1)
-        ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id
-      ), release AS (
+        ON CONFLICT (name) DO NOTHING RETURNING id
+      ), family AS (
+        SELECT id FROM new_family UNION ALL
+        SELECT id FROM firmware_families WHERE name = $1 AND NOT EXISTS (SELECT 1 FROM new_family)
+      ), new_release AS (
         INSERT INTO firmware_releases (family_id, version)
         SELECT id, $2 FROM family
-        ON CONFLICT (family_id, version) DO UPDATE SET version = EXCLUDED.version RETURNING id
+        ON CONFLICT (family_id, version) DO NOTHING RETURNING id
+      ), release AS (
+        SELECT id FROM new_release UNION ALL
+        SELECT r.id FROM firmware_releases r JOIN family f ON r.family_id = f.id
+        WHERE r.version = $2 AND NOT EXISTS (SELECT 1 FROM new_release)
       ), link AS (
         INSERT INTO router_firmware (variant_id, release_id)
         SELECT $3, id FROM release ON CONFLICT DO NOTHING
@@ -176,12 +195,11 @@ export async function importCatalog(db: QueryClient, batch: ImportBatch, approva
     await db.query("SET LOCAL statement_timeout = '10s'");
     await db.query("SET LOCAL lock_timeout = '5s'");
     if (approval) {
-      // Keep other catalog writers out while approval is rechecked and records are applied.
-      await db.query(`
-        LOCK TABLE manufacturers, router_models, router_aliases, router_variants, firmware_families,
-          firmware_releases, router_firmware, catalog_sources, vpn_capability_claims, catalog_import_records
-        IN SHARE ROW EXCLUSIVE MODE
-      `);
+      // Coordinate import writers without granting UPDATE or DELETE on catalog tables.
+      const { rows: [{ acquired }] } = await db.query<{ acquired: boolean }>(
+        "SELECT pg_catalog.pg_try_advisory_xact_lock(1448103494, 1) AS acquired",
+      );
+      if (!acquired) throw new Error("Another catalog import is in progress. Try again after it completes.");
     }
 
     const { entries, report } = await prepare(db, batch);
@@ -190,8 +208,12 @@ export async function importCatalog(db: QueryClient, batch: ImportBatch, approva
       if (report.conflicts.length) throw new Error("Resolve reported conflicts before applying the batch.");
       if (entries.size) {
         const { rows: [{ id }] } = await db.query<{ id: string }>(`
-          INSERT INTO catalog_sources (url, title) VALUES ($1, $2)
-          ON CONFLICT (url) DO UPDATE SET url = EXCLUDED.url RETURNING id::text
+          WITH new_source AS (
+            INSERT INTO catalog_sources (url, title) VALUES ($1, $2)
+            ON CONFLICT (url) DO NOTHING RETURNING id
+          )
+          SELECT id::text FROM new_source UNION ALL
+          SELECT id::text FROM catalog_sources WHERE url = $1 AND NOT EXISTS (SELECT 1 FROM new_source)
         `, [batch.source.url, batch.source.title]);
         for (const [fingerprint, record] of entries) await writeRecord(db, id, fingerprint, record);
       }
