@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
 import { importCatalog } from "../lib/catalog/catalog-import.mts";
 import { importBatchSchema } from "../lib/catalog/import-schema.mts";
 
@@ -65,4 +67,20 @@ export async function importFixtureCatalog(db) {
   });
   const preview = await importCatalog(db, batch);
   await importCatalog(db, batch, preview.review);
+}
+
+export async function importStarterCatalog(db) {
+  const directory = new URL("../catalog/starter/", import.meta.url);
+  const files = (await readdir(directory)).filter((file) => file.endsWith(".json")).sort();
+  for (const file of files) {
+    const data = await readFile(new URL(file, directory), "utf8");
+    const batch = importBatchSchema.parse(JSON.parse(data));
+    const preview = await importCatalog(db, batch);
+    assert.deepEqual(preview.conflicts, []);
+    assert.equal(preview.insert, batch.records.length);
+    await importCatalog(db, batch, preview.review);
+    const repeated = await importCatalog(db, batch);
+    assert.equal(repeated.insert, 0);
+    assert.equal(repeated.unchanged, batch.records.length);
+  }
 }

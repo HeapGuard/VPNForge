@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { CapabilityClaim } from "../lib/catalog/types";
+import type { CapabilityClaim, Firmware } from "../lib/catalog/types";
 import { safeSourceUrl, type Compatibility, type RoutingMode } from "../lib/vpn/compatibility.mts";
 import type { VpnProfile } from "../lib/vpn/types.mts";
 
@@ -10,7 +10,7 @@ const statuses = {
 };
 
 const reasons = {
-  device: "Выберите в каталоге точную модель, аппаратную ревизию и регион.",
+  device: "Для вывода нужны сведения о точной модели, аппаратной ревизии и регионе.",
   firmware: "Уточните семейство и версию установленной прошивки.",
   profile: "Проверьте замечания к параметрам VPN-профиля.",
   method: "Для этой прошивки пока нет подтверждённого способа настройки.",
@@ -73,6 +73,28 @@ function Sources({ claims }: { claims: CapabilityClaim[] }) {
         );
       })}
     </ul>
+  );
+}
+
+export function CatalogClientDocumentation({ firmware }: { firmware: Firmware }) {
+  const clients = Object.entries(protocolNames).flatMap(([protocol, name]) => {
+    const claims = firmware.claims.filter((claim) => claim.protocol === protocol && claim.feature === "client");
+    return claims.length > 0 ? [{ name, claims }] : [];
+  });
+  if (!clients.length) return null;
+
+  return (
+    <details className="rounded-lg border border-slate-600 px-4 py-3 text-sm sm:col-span-2">
+      <summary className="cursor-pointer">Сведения о VPN-клиентах</summary>
+      <ul className="mt-2 space-y-3">
+        {clients.map(({ name, claims }) => (
+          <li key={name}>
+            <p className="font-medium">{name}</p>
+            <Sources claims={claims} />
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 

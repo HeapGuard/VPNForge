@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "source": {
+    "url": "https://manual.mikrotik.com/docs/virtual-private-networks/wireguard/",
+    "title": "MikroTik — WireGuard RouterOS"
+  },
+  "records": [
+    {
+      "manufacturer": {
+        "slug": "mikrotik",
+        "name": "MikroTik"
+      },
+      "model": {
+        "slug": "hap-ax2",
+        "name": "hAP ax²"
+      },
+      "aliases": [
+        "hAP ax2",
+        "C52iG-5HaxD2HaxD-TC"
+      ],
+      "revision": null,
+      "region": null,
+      "firmware": {
+        "family": "RouterOS",
+        "version": "7.25.2"
+      },
+      "claims": [
+        {
+          "protocol": "wireguard",
+          "feature": "client",
+          "setupMethod": "native-file",
+          "status": "supported",
+          "evidence": "manufacturer",
+          "checkedOn": "2026-12-07",
+          "notes": "Руководство RouterOS описывает импорт WireGuard. Модель поддерживает RouterOS v7, версия 7.25.2 опубликована в стабильном канале. Применение маршрутов из файла отдельно не подтверждено."
+        }
+      ]
+    }
+  ]
+}

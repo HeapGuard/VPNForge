@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 
-import { importFixtureCatalog } from "./catalog-fixture.mjs";
+import { importFixtureCatalog, importStarterCatalog } from "./catalog-fixture.mjs";
 
 const db = new PGlite();
 const socket = new PGLiteSocketServer({ db, host: "127.0.0.1", port: 0, maxConnections: 5 });
@@ -29,7 +29,9 @@ try {
   `);
   await importFixtureCatalog(db);
   await db.exec(await readFile(new URL("../ops/catalog-roles.sql", import.meta.url), "utf8"));
-  await db.exec("SET ROLE vpnforge_catalog_reader");
+  await db.exec("SET ROLE vpnforge_catalog_importer");
+  await importStarterCatalog(db);
+  await db.exec("RESET ROLE; SET ROLE vpnforge_catalog_reader");
   await socket.start();
   const port = process.env.PLAYWRIGHT_PORT ?? "3191";
   const origin = `http://127.0.0.1:${port}`;

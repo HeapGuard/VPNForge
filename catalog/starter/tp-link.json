@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "source": {
+    "url": "https://www.tp-link.com/us/support/faq/3772/",
+    "title": "TP-Link — WireGuard VPN Client"
+  },
+  "records": [
+    {
+      "manufacturer": {
+        "slug": "tp-link",
+        "name": "TP-Link"
+      },
+      "model": {
+        "slug": "archer-ax55",
+        "name": "Archer AX55"
+      },
+      "aliases": [
+        "AX55"
+      ],
+      "revision": "V1",
+      "region": "US",
+      "firmware": {
+        "family": "TP-Link stock",
+        "version": "1.5.11 Build 20251119"
+      },
+      "claims": [
+        {
+          "protocol": "wireguard",
+          "feature": "client",
+          "setupMethod": "native-file",
+          "status": "supported",
+          "evidence": "manufacturer",
+          "checkedOn": "2026-12-07",
+          "notes": "Руководство для США указывает Archer AX55 V1 и показывает загрузку файла. Сборка указана на странице поддержки V1."
+        }
+      ]
+    },
+    {
+      "manufacturer": {
+        "slug": "tp-link",
+        "name": "TP-Link"
+      },
+      "model": {
+        "slug": "archer-ax55-pro",
+        "name": "Archer AX55 Pro"
+      },
+      "aliases": [
+        "AX55 Pro"
+      ],
+      "revision": "V1",
+      "region": "US",
+      "firmware": {
+        "family": "TP-Link stock",
+        "version": "1.5.1 Build 20260626"
+      },
+      "claims": [
+        {
+          "protocol": "wireguard",
+          "feature": "client",
+          "setupMethod": "native-file",
+          "status": "supported",
+          "evidence": "manufacturer",
+          "checkedOn": "2026-12-07",
+          "notes": "Руководство для США указывает Archer AX55 Pro V1 в списке моделей. Сборка указана на странице поддержки V1."
+        }
+      ]
+    }
+  ]
+}

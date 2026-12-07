@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "source": {
+    "url": "https://docs.gl-inet.com/router/en/4/interface_guide/vpn_client_profile/",
+    "title": "GL.iNet — VPN Client Profile"
+  },
+  "records": [
+    {
+      "manufacturer": {
+        "slug": "gl-inet",
+        "name": "GL.iNet"
+      },
+      "model": {
+        "slug": "gl-mt3000",
+        "name": "GL-MT3000"
+      },
+      "aliases": [
+        "Beryl AX",
+        "MT3000"
+      ],
+      "revision": null,
+      "region": null,
+      "firmware": {
+        "family": "GL.iNet stock",
+        "version": "4.9.0"
+      },
+      "claims": [
+        {
+          "protocol": "wireguard",
+          "feature": "client",
+          "setupMethod": "native-file",
+          "status": "supported",
+          "evidence": "manufacturer",
+          "checkedOn": "2026-12-07",
+          "notes": "Руководство для Firmware 4.9 описывает ручную загрузку файлов через VPN Client Profile. Аппаратная ревизия и регион этой сборки в источниках не указаны."
+        },
+        {
+          "protocol": "openvpn",
+          "feature": "client",
+          "setupMethod": "native-file",
+          "status": "supported",
+          "evidence": "manufacturer",
+          "checkedOn": "2026-12-07",
+          "notes": "Руководство для Firmware 4.9 описывает ручную загрузку файлов через VPN Client Profile. Аппаратная ревизия и регион этой сборки в источниках не указаны."
+        }
+      ]
+    },
+    {
+      "manufacturer": {
+        "slug": "gl-inet",
+        "name": "GL.iNet"
+      },
+      "model": {
+        "slug": "gl-mt6000",
+        "name": "GL-MT6000"
+      },
+      "aliases": [
+        "Flint 2",
+        "MT6000"
+      ],
+      "revision": null,
+      "region": null,
+      "firmware": {
+        "family": "GL.iNet stock",
+        "version": "4.9.0"
+      },
+      "claims": [
+        {
+          "protocol": "wireguard",
+          "feature": "client",
+          "setupMethod": "native-file",
+          "status": "supported",
+          "evidence": "manufacturer",
+          "checkedOn": "2026-12-07",
+          "notes": "Руководство для Firmware 4.9 описывает ручную загрузку файлов через VPN Client Profile. Аппаратная ревизия и регион этой сборки в источниках не указаны."
+        },
+        {
+          "protocol": "openvpn",
+          "feature": "client",
+          "setupMethod": "native-file",
+          "status": "supported",
+          "evidence": "manufacturer",
+          "checkedOn": "2026-12-07",
+          "notes": "Руководство для Firmware 4.9 описывает ручную загрузку файлов через VPN Client Profile. Аппаратная ревизия и регион этой сборки в источниках не указаны."
+        }
+      ]
+    }
+  ]
+}

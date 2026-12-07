@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { maxProfileBytes, parseProfile } from "../lib/vpn/parse-profile.mts";
 import { ProfileImportResult, type ImportResult } from "./profile-import-result";
 import { checkCompatibility, routingModes, type RoutingMode } from "../lib/vpn/compatibility.mts";
-import { CompatibilityCard } from "./compatibility-card";
+import { CatalogClientDocumentation, CompatibilityCard } from "./compatibility-card";
 import type { RouterDetails } from "../lib/catalog/types";
 
 const fieldClass =
@@ -22,6 +22,7 @@ export function ConfiguratorForm({ router }: { router: RouterDetails | null }) {
   const [variantId, setVariantId] = useState("");
   const [firmwareId, setFirmwareId] = useState("");
   const variant = router?.variants.find((entry) => entry.id === variantId);
+  const selectedFirmware = variant?.firmwares.find(({ id }) => id === firmwareId);
   const [source, setSource] = useState("");
   const [result, setResult] = useState<ImportResult | null>(null);
   const [reading, setReading] = useState(false);
@@ -117,6 +118,7 @@ export function ConfiguratorForm({ router }: { router: RouterDetails | null }) {
                 ))}
               </select>
             </label>
+            {selectedFirmware && <CatalogClientDocumentation firmware={selectedFirmware} />}
             {!firmwareId && (
               <p className="text-sm text-slate-300 sm:col-span-2">
                 Уточните ревизию, регион и версию прошивки на наклейке или в панели роутера.
