@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import type { RouterDetails } from "../lib/catalog/types";
 
 const fieldClass =
   "mt-2 block w-full rounded-lg border border-slate-600 bg-[#10191c] px-3 py-2.5 text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300";
@@ -8,11 +9,15 @@ const fieldClass =
 const deviceFields = [
   { id: "manufacturer", label: "Производитель", required: true },
   { id: "model", label: "Модель", required: true },
+  { id: "region", label: "Регион", required: false },
   { id: "revision", label: "Аппаратная ревизия", required: false },
   { id: "firmware", label: "Версия прошивки", required: false },
 ] as const;
 
-export function ConfiguratorForm() {
+export function ConfiguratorForm({ router }: { router: RouterDetails | null }) {
+  const [variantId, setVariantId] = useState("");
+  const [firmwareId, setFirmwareId] = useState("");
+  const variant = router?.variants.find((entry) => entry.id === variantId);
   const [submitted, setSubmitted] = useState(false);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -28,21 +33,60 @@ export function ConfiguratorForm() {
     >
       <fieldset>
         <legend className="mb-4 text-xl font-semibold">Роутер</legend>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {deviceFields.map(({ id, label, required }) => (
-            <label key={id} htmlFor={id} className="text-sm font-medium">
-              {label}
-              <input
-                id={id}
-                className={fieldClass}
-                required={required}
-                pattern={required ? ".*\\S.*" : undefined}
-                maxLength={120}
-                autoComplete="off"
-              />
+        {router ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <p className="sm:col-span-2">{router.manufacturer} {router.model}</p>
+            <label htmlFor="variant" className="text-sm font-medium">
+              Ревизия и регион
+              <select id="variant" className={fieldClass} value={variantId}
+                onChange={(event) => {
+                  setVariantId(event.target.value);
+                  setFirmwareId("");
+                }}>
+                <option value="">Не знаю / нет в списке</option>
+                {router.variants.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.revision ?? "Ревизия неизвестна"} · {entry.region ?? "Регион неизвестен"}
+                  </option>
+                ))}
+              </select>
             </label>
-          ))}
-        </div>
+            <label htmlFor="catalog-firmware" className="text-sm font-medium">
+              Прошивка
+              <select id="catalog-firmware" className={fieldClass} value={firmwareId}
+                disabled={!variant?.firmwares.length}
+                onChange={(event) => setFirmwareId(event.target.value)}>
+                <option value="">Не знаю / нет в списке</option>
+                {variant?.firmwares.map((firmware) => (
+                  <option key={firmware.id} value={firmware.id}>
+                    {firmware.family} {firmware.version}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {!firmwareId && (
+              <p className="text-sm text-slate-300 sm:col-span-2">
+                Уточните ревизию, регион и версию прошивки на наклейке или в панели роутера.
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {deviceFields.map(({ id, label, required }) => (
+              <label key={id} htmlFor={id} className="text-sm font-medium">
+                {label}
+                <input
+                  id={id}
+                  className={fieldClass}
+                  required={required}
+                  pattern={required ? ".*\\S.*" : undefined}
+                  maxLength={120}
+                  autoComplete="off"
+                />
+              </label>
+            ))}
+          </div>
+        )}
       </fieldset>
       <label htmlFor="source" className="block text-sm font-medium">
         Источник VPN-профиля
