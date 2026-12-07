@@ -46,3 +46,8 @@ next-env.d.ts
 .eslintcache
 .turbo
 .swc
+
+# Local environment and project notes
+.env*
+!.env.example
+/idea.txt
