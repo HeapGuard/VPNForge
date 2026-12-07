@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 
+import { importFixtureCatalog } from "./catalog-fixture.mjs";
+
 const db = new PGlite();
 const socket = new PGLiteSocketServer({ db, host: "127.0.0.1", port: 0, maxConnections: 5 });
 
@@ -25,6 +27,7 @@ try {
     FROM (VALUES ('client', 'native-file'), ('routing-profile', NULL), ('transport-tcp', NULL), ('security-tls', NULL))
       AS claims(feature, method);
   `);
+  await importFixtureCatalog(db);
   await socket.start();
   const port = process.env.PLAYWRIGHT_PORT ?? "3191";
   const origin = `http://127.0.0.1:${port}`;

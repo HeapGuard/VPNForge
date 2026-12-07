@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { vpnFixtures } from "./catalog-fixture.mjs";
 
 test("downloads the original profile only for a confirmed firmware and routing mode", async ({ page }) => {
   test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL && !process.env.PLAYWRIGHT_FIXTURE_CATALOG),
@@ -33,3 +34,25 @@ test("downloads the original profile only for a confirmed firmware and routing m
   await expect(result.getByRole("button", { name: "Скачать профиль" })).toHaveCount(0);
   expect(requests.join("\n")).not.toContain("vpn.example.invalid");
 });
+
+for (const fixture of vpnFixtures) {
+  test(`imports and downloads a confirmed ${fixture.protocol} profile from the batch catalog`, async ({ page }) => {
+    await page.goto("/?q=Shared+Alias");
+    await expect(page.getByRole("link", { name: /Fixture Network .* Fixture Gateway/ })).toHaveCount(2);
+    await page.getByRole("link", { name: `${fixture.vendor} ${fixture.model}` }).click();
+    await page.getByRole("combobox", { name: "Ревизия и регион" }).selectOption({ label: `${fixture.revision} · ${fixture.region}` });
+    await page.getByRole("combobox", { name: "Прошивка", exact: true }).selectOption({ label: `${fixture.family} ${fixture.version}` });
+    await page.getByRole("combobox", { name: "Источник VPN-профиля" }).selectOption("file");
+    await page.getByLabel("Файл VPN-профиля").setInputFiles({
+      name: fixture.fileName, mimeType: "text/plain", buffer: Buffer.from(fixture.text),
+    });
+    await page.getByRole("button", { name: "Разобрать профиль" }).click();
+    const card = page.getByRole("region", { name: "Совместимость" });
+    await expect(card.getByRole("heading")).toHaveText("Подтверждено");
+    const downloading = page.waitForEvent("download");
+    await card.getByRole("button", { name: "Скачать профиль" }).click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toBe(fixture.fileName);
+    expect(await readFile(await download.path(), "utf8")).toBe(fixture.text);
+  });
+}

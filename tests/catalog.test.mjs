@@ -48,3 +48,19 @@ test("keeps firmware tied to its exact variant and handles missing records", asy
   assert.deepEqual((await db.query(routerDetails, ["2"])).rows[0].variants, []);
   assert.deepEqual((await db.query(routerDetails, ["999"])).rows, []);
 });
+
+test("finds rows and preserves pagination among 20000 synthetic models", async (context) => {
+  await db.exec(`
+    INSERT INTO router_models (manufacturer_id, name, slug)
+    SELECT 1, 'Volume ' || lpad(i::text, 5, '0'), 'volume-' || i FROM generate_series(1, 20000) i;
+  `);
+  const start = performance.now();
+  const first = await db.query(searchRouters, ["volume", pageSize, 0]);
+  const second = await db.query(searchRouters, ["volume", pageSize, pageSize]);
+  const targeted = await db.query(searchRouters, ["volume 20000", pageSize, 0]);
+  context.diagnostic(`Three queries on a synthetic catalog: ${Math.round(performance.now() - start)} ms total`);
+  assert.equal(first.rows.length, pageSize);
+  assert.equal(first.rows.at(-1).model, "Volume 00010");
+  assert.equal(second.rows[0].model, "Volume 00011");
+  assert.deepEqual(targeted.rows.map(({ model }) => model), ["Volume 20000"]);
+});
