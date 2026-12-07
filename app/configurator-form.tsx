@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import { maxProfileBytes, parseProfile } from "../lib/vpn/parse-profile.mts";
+import { ProfileImportResult, type ImportResult } from "./profile-import-result";
 import type { RouterDetails } from "../lib/catalog/types";
 
 const fieldClass =
@@ -18,17 +20,52 @@ export function ConfiguratorForm({ router }: { router: RouterDetails | null }) {
   const [variantId, setVariantId] = useState("");
   const [firmwareId, setFirmwareId] = useState("");
   const variant = router?.variants.find((entry) => entry.id === variantId);
-  const [submitted, setSubmitted] = useState(false);
+  const [source, setSource] = useState("");
+  const [result, setResult] = useState<ImportResult | null>(null);
+  const [reading, setReading] = useState(false);
+  const textInput = useRef<HTMLTextAreaElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const attempt = useRef(0);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function clearResult() {
+    attempt.current += 1;
+    setReading(false);
+    setResult(null);
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSubmitted(true);
+    const currentAttempt = ++attempt.current;
+    setResult(null);
+    const file = source === "file" ? fileInput.current?.files?.[0] : undefined;
+    if (!file) {
+      setResult(parseProfile(source === "text" ? textInput.current?.value ?? "" : ""));
+      return;
+    }
+    if (file.size > maxProfileBytes) {
+      setResult({ ok: false, code: "too-large" });
+      return;
+    }
+
+    setReading(true);
+    let parsed: ImportResult;
+    try {
+      const buffer = await file.arrayBuffer();
+      const contents = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+      parsed = parseProfile(contents);
+    } catch {
+      parsed = { ok: false, code: "unreadable-file" };
+    }
+    if (currentAttempt === attempt.current) {
+      setReading(false);
+      setResult(parsed);
+    }
   }
 
   return (
     <form
       onSubmit={handleSubmit}
-      onInput={() => setSubmitted(false)}
+      onInput={clearResult}
       className="space-y-6 rounded-2xl border border-slate-700 bg-[#172326] p-5 sm:p-7"
     >
       <fieldset>
@@ -90,26 +127,54 @@ export function ConfiguratorForm({ router }: { router: RouterDetails | null }) {
       </fieldset>
       <label htmlFor="source" className="block text-sm font-medium">
         Источник VPN-профиля
-        <select id="source" className={fieldClass} required defaultValue="">
+        <select id="source" className={fieldClass} required value={source}
+          onChange={(event) => {
+            clearResult();
+            setSource(event.target.value);
+          }}>
           <option value="" disabled>Выберите источник</option>
           <option value="text">Текст или VPN-ссылка</option>
           <option value="file">Локальный файл</option>
         </select>
       </label>
-      <p className="text-sm text-slate-300">
-        Загрузка профилей и проверка совместимости появятся на следующих этапах.
-      </p>
-      <button
-        type="submit"
-        className="rounded-lg bg-teal-300 px-4 py-2.5 font-semibold text-slate-950 hover:bg-teal-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-300"
-      >
-        Показать результат
-      </button>
-      <div role="status">
-        {submitted && (
-          <p className="rounded-lg border border-slate-600 px-4 py-3 text-sm text-slate-200">
-            Демонстрационный результат. Для проверки понадобятся запись в каталоге и разобранный VPN-профиль.
-          </p>
+      {source === "text" && (
+        <label htmlFor="profile-text" className="block text-sm font-medium">
+          Текст VPN-профиля
+          <textarea id="profile-text" ref={textInput} className={fieldClass} rows={5}
+            maxLength={maxProfileBytes} required spellCheck={false} autoComplete="off"
+            autoCapitalize="none" />
+        </label>
+      )}
+      {source === "file" && (
+        <label htmlFor="profile-file" className="block text-sm font-medium">
+          Файл VPN-профиля
+          <input id="profile-file" ref={fileInput} className={fieldClass} type="file"
+            accept=".conf,.ovpn,.txt" required />
+        </label>
+      )}
+      <p className="text-sm text-slate-300">Профиль обрабатывается в этой вкладке.</p>
+      <div className="flex flex-wrap gap-3">
+        <button type="submit" disabled={reading}
+          className="rounded-lg bg-teal-300 px-4 py-2.5 font-semibold text-slate-950 hover:bg-teal-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-300 disabled:opacity-50">
+          Разобрать профиль
+        </button>
+        {source && (
+          <button type="button" className="rounded-lg border border-slate-600 px-4 py-2.5"
+            onClick={() => {
+              clearResult();
+              if (textInput.current) textInput.current.value = "";
+              if (fileInput.current) fileInput.current.value = "";
+            }}>
+            Очистить профиль
+          </button>
+        )}
+      </div>
+      <div role="status" aria-live="polite">
+        {reading && <p>Читаем файл…</p>}
+        {result && (
+          <div className="rounded-lg border border-slate-600 px-4 py-3 text-sm text-slate-200">
+            <ProfileImportResult result={result} />
+          </div>
         )}
       </div>
     </form>
